@@ -17,10 +17,10 @@ export default function App() {
     if(mode==='ai' && segmenterRef.current) {
       try { await segmenterRef.current.send({image:v}); } catch(e) { setStatus('AI model is loading. Please wait.'); }
     } else if(mode==='green') {
-      ctx.drawImage(v,0,0,w,h); const frame=ctx.getImageData(0,0,w,h), d=frame.data;
-      const hex=keyColor.replace('#',''); const kr=parseInt(hex.slice(0,2),16),kg=parseInt(hex.slice(2,4),16),kb=parseInt(hex.slice(4,6),16);
-      for(let i=0;i<d.length;i+=4){const dist=Math.sqrt((d[i]-kr)**2+(d[i+1]-kg)**2+(d[i+2]-kb)**2); if(dist<tolerance*2.4)d[i+3]=0; else if(dist<tolerance*3.4)d[i+3]=Math.min(255,(dist-tolerance*2.4)/(tolerance)*255);}
-      ctx.putImageData(frame,0,0); ctx.globalCompositeOperation='destination-over'; if(bgImage && imageRef.current?.complete && imageRef.current.naturalWidth){const iw=imageRef.current.naturalWidth,ih=imageRef.current.naturalHeight,s=Math.max(w/iw,h/ih);ctx.drawImage(imageRef.current,(w-iw*s)/2,(h-ih*s)/2,iw*s,ih*s);}else{ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);} ctx.globalCompositeOperation='source-over'; return;
+      const temp=document.createElement('canvas');temp.width=w;temp.height=h;const tx=temp.getContext('2d');tx.drawImage(v,0,0,w,h);const frame=tx.getImageData(0,0,w,h),d=frame.data;
+      const hex=keyColor.replace('#','');const kr=parseInt(hex.slice(0,2),16),kg=parseInt(hex.slice(2,4),16),kb=parseInt(hex.slice(4,6),16);
+      for(let i=0;i<d.length;i+=4){const dist=Math.sqrt((d[i]-kr)**2+(d[i+1]-kg)**2+(d[i+2]-kb)**2);if(dist<tolerance*2.4)d[i+3]=0;else if(dist<tolerance*3.4)d[i+3]=Math.min(255,(dist-tolerance*2.4)/(tolerance)*255);}
+      tx.putImageData(frame,0,0);if(bgImage&&imageRef.current?.complete&&imageRef.current.naturalWidth){const iw=imageRef.current.naturalWidth,ih=imageRef.current.naturalHeight,sc=Math.max(w/iw,h/ih);ctx.drawImage(imageRef.current,(w-iw*sc)/2,(h-ih*sc)/2,iw*sc,ih*sc);}else{ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);}const dw=w*scale,dh=h*scale;ctx.drawImage(temp,(w-dw)/2,(h-dh)/2,dw,dh);return;
     } else { paint(v,null); return; }
   };
   const paint = (v, mask) => {
