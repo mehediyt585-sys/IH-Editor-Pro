@@ -4,7 +4,9 @@ import { SelfieSegmentation } from '@mediapipe/selfie_segmentation';
 export default function App() {
   const videoRef = useRef(null), canvasRef = useRef(null), imageRef = useRef(null), segmenterRef = useRef(null), streamRef = useRef(null), rafRef = useRef(0);
   const [file, setFile] = useState(null), [mode, setMode] = useState('ai'), [bg, setBg] = useState('#18a058'), [bgImage, setBgImage] = useState(''), [keyColor, setKeyColor] = useState('#00ff00'), [tolerance, setTolerance] = useState(65), [status, setStatus] = useState('Upload a video to begin'), [busy, setBusy] = useState(false);
-  const [running, setRunning] = useState(false);\n  const videoUrl = useMemo(() => file ? URL.createObjectURL(file) : '', [file]);\n  useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
+  const [running, setRunning] = useState(false);
+  const videoUrl = useMemo(() => file ? URL.createObjectURL(file) : '', [file]);
+  useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
   useEffect(() => () => { cancelAnimationFrame(rafRef.current); streamRef.current?.getTracks().forEach(t=>t.stop()); segmenterRef.current?.close?.(); }, []);
   const loadVideo = (f) => { if (!f) return; if (!f.type.startsWith('video/')) { setStatus('Please choose a video file.'); return; } setFile(f); setBgImage(''); setStatus('Video loaded — press Play preview.'); };
   const chooseBg = (f) => { if (!f) return; const u=URL.createObjectURL(f); setBgImage(u); if(imageRef.current) imageRef.current.src=u; };
