@@ -32,9 +32,15 @@ export default function App() {
   };
   const play = async () => {const v=videoRef.current;if(!v||!file)return;setBusy(true);try{if(mode==='ai')await setupAI();await v.play();setRunning(true);setStatus('Preview running');const loop=async()=>{if(v.paused||v.ended){setRunning(false);return;}if(mode!=='ai')await draw();else if(segmenterRef.current)await segmenterRef.current.send({image:v});rafRef.current=requestAnimationFrame(loop);};loop();}catch(e){setStatus('Could not start preview: '+e.message);}finally{setBusy(false);}};
   const stop=()=>{videoRef.current?.pause();cancelAnimationFrame(rafRef.current);setRunning(false);};
+  const exportCanvasesRef=useRef({frame:null,out:null,fg:null});
   const renderExportFrame = async (sample, width, height) => {
-    const frame=document.createElement('canvas');frame.width=width;frame.height=height;const fctx=frame.getContext('2d',{willReadFrequently:mode==='green'});sample.draw(fctx,0,0);
-    const out=document.createElement('canvas');out.width=width;out.height=height;const ctx=out.getContext('2d',{willReadFrequently:mode==='green'});
+    const pool=exportCanvasesRef.current;
+    if(!pool.frame||pool.frame.width!==width||pool.frame.height!==height){pool.frame=document.createElement('canvas');pool.frame.width=width;pool.frame.height=height;}
+    if(!pool.out||pool.out.width!==width||pool.out.height!==height){pool.out=document.createElement('canvas');pool.out.width=width;pool.out.height=height;}
+    if(!pool.fg||pool.fg.width!==width||pool.fg.height!==height){pool.fg=document.createElement('canvas');pool.fg.width=width;pool.fg.height=height;}
+    const frame=pool.frame,out=pool.out,fg=pool.fg;
+    const fctx=frame.getContext('2d',{willReadFrequently:mode==='green'});sample.draw(fctx,0,0);
+    const ctx=out.getContext('2d',{willReadFrequently:mode==='green'});ctx.clearRect(0,0,width,height);
     if(bgImage&&imageRef.current?.complete&&imageRef.current.naturalWidth){const iw=imageRef.current.naturalWidth,ih=imageRef.current.naturalHeight,s=Math.max(width/iw,height/ih);ctx.drawImage(imageRef.current,(width-iw*s)/2,(height-ih*s)/2,iw*s,ih*s);}else{ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);}
     const dw=width*scale,dh=height*scale,dx=(width-dw)/2,dy=(height-dh)/2;
     if(mode==='original'){ctx.drawImage(frame,dx,dy,dw,dh);return out;}
@@ -44,7 +50,7 @@ export default function App() {
       fctx.putImageData(pixels,0,0);ctx.drawImage(frame,dx,dy,dw,dh);return out;
     }
     const result=await new Promise(async(resolve,reject)=>{try{segmenterRef.current.onResults(resolve);await segmenterRef.current.send({image:frame});}catch(error){reject(error);}});
-    const fg=document.createElement('canvas');fg.width=width;fg.height=height;const fx=fg.getContext('2d');fx.drawImage(frame,dx,dy,dw,dh);fx.globalCompositeOperation='destination-in';fx.drawImage(result.segmentationMask,dx,dy,dw,dh);ctx.drawImage(fg,0,0);return out;
+    const fx=fg.getContext('2d');fx.clearRect(0,0,width,height);fx.drawImage(frame,dx,dy,dw,dh);fx.globalCompositeOperation='destination-in';fx.drawImage(result.segmentationMask,dx,dy,dw,dh);ctx.drawImage(fg,0,0);return out;
   };
   const exportVideo = async () => {
     if(!file)return;setBusy(true);setIsExporting(true);stop();
