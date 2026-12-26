@@ -72,9 +72,7 @@ export default function AuthGate({ children }) {
     <p className="auth-note">Only use the Supabase Project URL and anon/public key. Never put a service_role key in website code.</p>
   </div></div>;
 
-  if (session) return <>{React.cloneElement(children, { authUser: session.user, onSignOut: () => run(async () => {
-    const { error } = await supabase.auth.signOut(); if (error) throw error;
-  }) })}</>;
+  if (session) return <><div className="auth-userbar"><span>Signed in as <b>{session.user.email}</b></span><button type="button" onClick={() => run(async () => { const { error } = await supabase.auth.signOut(); if (error) throw error; })}>Log out</button></div>{children}</>;
 
   return <main className="auth-screen"><section className="auth-card">
     <div className="auth-logo">IH</div><p className="auth-kicker">IH EDITOR PRO</p>
