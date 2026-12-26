@@ -30,6 +30,27 @@ export default function App() {
     }else if(mode==='original')paint(v);
     else if(segmenterRef.current)await segmenterRef.current.send({image:v});
   };
+  const refreshStillPreview = async () => {
+    const v=videoRef.current;
+    if(!v||!file||v.readyState<2||running||isExporting)return;
+    try{
+      if(mode==='ai'){
+        await setupAI();
+        if(segmenterRef.current && v.readyState>=2){
+          await segmenterRef.current.send({image:v});
+        }
+      }else{
+        await draw();
+      }
+    }catch(error){
+      setStatus('Preview update failed: '+(error?.message||'Unknown error'));
+    }
+  };
+  useEffect(()=>{
+    if(!file||running||isExporting)return;
+    const v=videoRef.current;
+    if(v&&v.readyState>=2)refreshStillPreview();
+  },[file,mode,bg,bgImage,scale,keyColor,tolerance,running,isExporting]);
   const play = async () => {const v=videoRef.current;if(!v||!file)return;setBusy(true);try{if(mode==='ai')await setupAI();await v.play();setRunning(true);setStatus('Preview running');const loop=async()=>{if(v.paused||v.ended){setRunning(false);return;}if(mode!=='ai')await draw();else if(segmenterRef.current)await segmenterRef.current.send({image:v});rafRef.current=requestAnimationFrame(loop);};loop();}catch(e){setStatus('Could not start preview: '+e.message);}finally{setBusy(false);}};
   const stop=()=>{videoRef.current?.pause();cancelAnimationFrame(rafRef.current);setRunning(false);};
   const exportCanvasesRef=useRef({frame:null,out:null,fg:null});
@@ -78,8 +99,8 @@ export default function App() {
   <section className="workspace"><aside className="panel"><h3>01 · Your video</h3><label className="upload"><input type="file" accept="video/*" onChange={e=>loadVideo(e.target.files?.[0])}/><span className="uploadicon">＋</span><b>{file?file.name:'Choose a video'}</b><small>MP4, WebM, MOV supported by your browser</small></label>
   <h3>02 · Removal mode</h3><div className="modes"><button className={mode==='ai'?'selected':''} onClick={()=>setMode('ai')}>✦ AI Remove</button><button className={mode==='green'?'selected':''} onClick={()=>setMode('green')}>◉ Green Screen</button><button className={mode==='original'?'selected':''} onClick={()=>setMode('original')}>Original</button></div>
   {mode==='green'&&<div className="control"><label>Key color <input type="color" value={keyColor} onChange={e=>setKeyColor(e.target.value)}/></label><label>Tolerance <b>{tolerance}</b></label><input type="range" min="10" max="120" value={tolerance} onChange={e=>setTolerance(+e.target.value)}/></div>}
-  <h3>03 · Frame adjustment</h3><div className="control"><label>Video size <b>{Math.round(scale*100)}%</b></label><input type="range" min="50" max="150" value={Math.round(scale*100)} onChange={e=>setScale(Number(e.target.value)/100)}/><small>Make the subject smaller or larger to fit the frame.</small></div><h3>04 · New background</h3><div className="backgrounds"><label className="swatch" style={{background:'#18a058'}}><input type="radio" name="bg" checked={bg==='#18a058'&&!bgImage} onChange={()=>{setBg('#18a058');setBgImage('')}}/></label><label className="swatch" style={{background:'#263b78'}}><input type="radio" name="bg" checked={bg==='#263b78'&&!bgImage} onChange={()=>{setBg('#263b78');setBgImage('')}}/></label><label className="swatch" style={{background:'#e8a33a'}}><input type="radio" name="bg" checked={bg==='#e8a33a'&&!bgImage} onChange={()=>{setBg('#e8a33a');setBgImage('')}}/></label><label className="swatch" style={{background:'#f1f1f1'}}><input type="radio" name="bg" checked={bg==='#f1f1f1'&&!bgImage} onChange={()=>{setBg('#f1f1f1');setBgImage('')}}/></label></div><label className="custombg">＋ Upload background image<input type="file" accept="image/*" onChange={e=>chooseBg(e.target.files?.[0])}/></label>
+  <h3>03 · Frame adjustment</h3><div className="control"><label>Video size <b>{Math.round(scale*100)}%</b></label><input type="range" min="25" max="200" value={Math.round(scale*100)} onChange={e=>setScale(Number(e.target.value)/100)}/><small>Resize from 25% to 200% to fit your background. Changes appear instantly.</small></div><h3>04 · New background</h3><div className="backgrounds"><label className="swatch" style={{background:'#18a058'}}><input type="radio" name="bg" checked={bg==='#18a058'&&!bgImage} onChange={()=>{setBg('#18a058');setBgImage('')}}/></label><label className="swatch" style={{background:'#263b78'}}><input type="radio" name="bg" checked={bg==='#263b78'&&!bgImage} onChange={()=>{setBg('#263b78');setBgImage('')}}/></label><label className="swatch" style={{background:'#e8a33a'}}><input type="radio" name="bg" checked={bg==='#e8a33a'&&!bgImage} onChange={()=>{setBg('#e8a33a');setBgImage('')}}/></label><label className="swatch" style={{background:'#f1f1f1'}}><input type="radio" name="bg" checked={bg==='#f1f1f1'&&!bgImage} onChange={()=>{setBg('#f1f1f1');setBgImage('')}}/></label></div><label className="custombg">＋ Upload background image<input type="file" accept="image/*" onChange={e=>chooseBg(e.target.files?.[0])}/></label>
   <div className="actions"><button className="primary" disabled={!file||busy} onClick={running?stop:play}>{busy?'Please wait…':running?'Pause preview':'▶ Play preview'}</button><button className="export" disabled={!file||busy} onClick={exportVideo}>↓ Export MP4</button></div><p className="status">{status}</p></aside>
-  <div className="preview"><div className="previewtop"><b>LIVE PREVIEW</b><span>● LOCAL PROCESSING</span></div><div className={`stage ${isExporting?'exporting':''}`}>{file?<><video ref={videoRef} src={videoUrl} controls={false} playsInline onLoadedMetadata={()=>{if(videoRef.current)videoRef.current.currentTime=0;}}/><canvas ref={canvasRef}/></>:<div className="empty"><div>▶</div><b>Your preview appears here</b><small>Upload a video to get started</small></div>}<img ref={imageRef} alt="" hidden/></div><div className="previewbottom"><span>AI segmentation · Chroma key</span><span>IH EDITOR PRO</span></div></div></section>
+  <div className="preview"><div className="previewtop"><b>LIVE PREVIEW</b><span>● LOCAL PROCESSING</span></div><div className={`stage ${isExporting?'exporting':''}`}>{file?<><video ref={videoRef} src={videoUrl} controls={false} playsInline onLoadedMetadata={()=>{if(videoRef.current){videoRef.current.currentTime=0;setTimeout(()=>refreshStillPreview(),0);}}}/><canvas ref={canvasRef}/></>:<div className="empty"><div>▶</div><b>Your preview appears here</b><small>Upload a video to get started</small></div>}<img ref={imageRef} alt="" hidden/></div><div className="previewbottom"><span>AI segmentation · Chroma key</span><span>IH EDITOR PRO</span></div></div></section>
   <footer>IH Editor Pro <span>Made for creators · Runs in your browser</span></footer></main>;
 }
